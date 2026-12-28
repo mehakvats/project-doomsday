@@ -259,4 +259,12 @@ async def live_hotspot_ping(request: Request):
             content=FAKE_ADMIN_HTML.replace("__SHOW_ERR__", "none"),
             status_code=403,
         )
-        
+
+from pathlib import Path
+from fastapi.responses import FileResponse
+
+FRONTEND_FILE = Path(__file__).resolve().parent.parent / "frontend" / "index.html"
+
+@app.get("/")
+async def serve_frontend():
+    return FileResponse(FRONTEND_FILE)     
