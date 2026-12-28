@@ -1,0 +1,1323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PROJECT DOOMSDAY // MULTIVERSE DEFENSE PROTOCOL</title>
+  <style>
+    :root {
+      --bg: #000000;
+      --cyan: #22d3ee;
+      --emerald: #34d399;
+      --amber: #f59e0b;
+      --purple: #a855f7;
+      --red: #ff3b4e;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --glass: rgba(4, 8, 14, 0.72);
+      --border: rgba(34, 211, 238, 0.22);
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--mono);
+    }
+
+    #sceneCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+      touch-action: none;
+      z-index: 1;
+    }
+    #sceneCanvas:active { cursor: grabbing; }
+
+    .hud {
+      position: fixed;
+      background: var(--glass);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      box-shadow: 0 0 28px rgba(0, 0, 0, 0.9), inset 0 0 18px rgba(34, 211, 238, 0.04);
+      z-index: 10;
+      padding: 10px 12px;
+      font-size: 10px;
+    }
+    .hud::before {
+      content: "";
+      position: absolute;
+      top: -1px;
+      left: 14px;
+      right: 14px;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(34, 211, 238, 0.65), transparent);
+      pointer-events: none;
+    }
+
+    .top-center {
+      position: fixed;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 12;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      pointer-events: none;
+    }
+    .title-bar {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.24em;
+      color: var(--cyan);
+      text-shadow: 0 0 12px rgba(34, 211, 238, 0.65);
+      white-space: nowrap;
+      text-align: center;
+    }
+    .layer-pills {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px;
+      pointer-events: auto;
+    }
+    .pill-btn {
+      background: rgba(5, 10, 18, 0.85);
+      color: #cbd5e1;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-family: var(--mono);
+      font-size: 9px;
+      letter-spacing: 0.12em;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .pill-btn:hover { border-color: var(--cyan); color: #ffffff; }
+    .pill-btn.active-overview {
+      border-color: var(--cyan);
+      background: rgba(34, 211, 238, 0.18);
+      color: #ffffff;
+      box-shadow: 0 0 12px rgba(34, 211, 238, 0.35);
+    }
+    .pill-btn.active-l1 {
+      border-color: var(--cyan);
+      background: rgba(34, 211, 238, 0.22);
+      color: #67e8f9;
+      box-shadow: 0 0 12px rgba(34, 211, 238, 0.4);
+    }
+    .pill-btn.active-l2 {
+      border-color: var(--emerald);
+      background: rgba(52, 211, 153, 0.2);
+      color: #6ee7b7;
+      box-shadow: 0 0 12px rgba(52, 211, 153, 0.4);
+    }
+    .pill-btn.active-l3 {
+      border-color: var(--amber);
+      background: rgba(245, 158, 11, 0.2);
+      color: #fcd34d;
+      box-shadow: 0 0 12px rgba(245, 158, 11, 0.4);
+    }
+
+    .pov-btn {
+      width: 100%;
+      margin-top: 6px;
+      padding: 7px 10px;
+      border-radius: 7px;
+      border: 1px solid rgba(255, 59, 78, 0.65);
+      background: linear-gradient(90deg, rgba(255, 59, 78, 0.18), rgba(245, 158, 11, 0.18));
+      color: #ffe4e6;
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      box-shadow: 0 0 16px rgba(255, 59, 78, 0.25);
+    }
+    .pov-btn:hover {
+      background: linear-gradient(90deg, rgba(255, 59, 78, 0.34), rgba(245, 158, 11, 0.34));
+      box-shadow: 0 0 22px rgba(255, 59, 78, 0.55);
+    }
+    .pov-btn.active {
+      border-color: #ff3b4e;
+      background: linear-gradient(90deg, rgba(255, 59, 78, 0.52), rgba(168, 85, 247, 0.45));
+      color: #ffffff;
+      box-shadow: 0 0 24px rgba(255, 59, 78, 0.75);
+      animation: povPulse 1.4s ease-in-out infinite;
+    }
+    @keyframes povPulse {
+      0%, 100% { box-shadow: 0 0 16px rgba(255, 59, 78, 0.55); }
+      50% { box-shadow: 0 0 28px rgba(245, 158, 11, 0.85); }
+    }
+
+    #panelTopLeft { top: 12px; left: 12px; width: 245px; }
+    #panelTopRight { top: 12px; right: 12px; width: 255px; }
+    #panelBottomLeft { bottom: 68px; left: 12px; width: 295px; }
+    #panelBottomRight { bottom: 68px; right: 12px; width: 255px; }
+    #timelineBar {
+      bottom: 10px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 12px;
+    }
+
+    .hud-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+      color: var(--cyan);
+      letter-spacing: 0.14em;
+      font-size: 9px;
+      font-weight: 700;
+    }
+    .badge {
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 8px;
+      letter-spacing: 0.08em;
+      border: 1px solid rgba(52, 211, 153, 0.45);
+      background: rgba(52, 211, 153, 0.12);
+      color: #6ee7b7;
+    }
+    .badge.red {
+      border-color: rgba(255, 59, 78, 0.6);
+      background: rgba(255, 59, 78, 0.18);
+      color: #fda4af;
+    }
+    .badge.amber {
+      border-color: rgba(245, 158, 11, 0.6);
+      background: rgba(245, 158, 11, 0.18);
+      color: #fcd34d;
+    }
+
+    #heartbeatCanvas {
+      width: 100%;
+      height: 52px;
+      background: rgba(0, 0, 0, 0.55);
+      border: 1px solid rgba(34, 211, 238, 0.16);
+      border-radius: 6px;
+      display: block;
+    }
+
+    .kv-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 2px 0;
+      font-size: 9px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.08);
+    }
+    .kv-row span:first-child { color: var(--muted); }
+    .kv-row span:last-child { color: #f8fafc; font-weight: 600; }
+
+    .atk-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5px;
+      margin-top: 6px;
+    }
+    .atk-btn {
+      padding: 5px 4px;
+      border-radius: 5px;
+      border: 1px solid rgba(255, 59, 78, 0.45);
+      background: rgba(255, 59, 78, 0.09);
+      color: #fda4af;
+      font-family: var(--mono);
+      font-size: 8.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+    .atk-btn:hover {
+      background: rgba(255, 59, 78, 0.25);
+      border-color: var(--red);
+      color: #fff;
+    }
+    .reset-btn {
+      width: 100%;
+      margin-top: 5px;
+      padding: 4px;
+      border-radius: 5px;
+      border: 1px solid rgba(34, 211, 238, 0.3);
+      background: rgba(34, 211, 238, 0.08);
+      color: #67e8f9;
+      font-family: var(--mono);
+      font-size: 8.5px;
+      letter-spacing: 0.12em;
+      cursor: pointer;
+    }
+    .reset-btn:hover { background: rgba(34, 211, 238, 0.2); }
+
+    .meter-track {
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.18);
+      overflow: hidden;
+      margin: 4px 0 6px;
+    }
+    .meter-fill {
+      height: 100%;
+      width: 4%;
+      background: var(--cyan);
+      transition: width 0.25s ease, background 0.25s ease;
+      box-shadow: 0 0 10px currentColor;
+    }
+
+    #jsonLog {
+      height: 78px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      gap: 3px;
+      font-size: 8.2px;
+      line-height: 1.25;
+      color: #94a3b8;
+    }
+    .log-line {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      padding: 1px 4px;
+      border-radius: 3px;
+      background: rgba(0, 0, 0, 0.38);
+    }
+    .log-line.alert { color: #fda4af; background: rgba(255, 59, 78, 0.12); }
+    .log-line.decoy { color: #fcd34d; background: rgba(245, 158, 11, 0.12); }
+
+    #povBanner {
+      position: fixed;
+      top: 78px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 15;
+      display: none;
+      gap: 10px;
+      align-items: center;
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 59, 78, 0.65);
+      background: rgba(8, 4, 12, 0.88);
+      backdrop-filter: blur(10px);
+      font-size: 9px;
+      letter-spacing: 0.08em;
+      white-space: nowrap;
+      box-shadow: 0 0 24px rgba(255, 59, 78, 0.35);
+    }
+    #povBanner.visible { display: flex; }
+
+    #flashOverlay {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle, rgba(34, 211, 238, 0.38), rgba(255, 59, 78, 0.22), transparent 70%);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 9;
+      transition: opacity 0.25s ease;
+    }
+
+    #playBtn {
+      width: 32px;
+      height: 32px;
+      border-radius: 7px;
+      border: 1px solid rgba(34, 211, 238, 0.5);
+      background: rgba(34, 211, 238, 0.14);
+      color: #67e8f9;
+      cursor: pointer;
+      font-size: 11px;
+      flex-shrink: 0;
+    }
+    #playBtn:hover { background: rgba(34, 211, 238, 0.28); }
+    .timeline-wrap {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .slider-track-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    #timeSlider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 4px;
+      background: rgba(34, 211, 238, 0.2);
+      border-radius: 999px;
+      outline: none;
+      cursor: pointer;
+    }
+    #timeSlider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--cyan);
+      border: 2px solid #fff;
+      box-shadow: 0 0 12px var(--cyan);
+    }
+    #timeSlider::-moz-range-thumb {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--cyan);
+      border: 2px solid #fff;
+      box-shadow: 0 0 12px var(--cyan);
+    }
+    .tick {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 3px;
+      height: 11px;
+      border-radius: 2px;
+      pointer-events: none;
+    }
+
+    @media (max-width: 820px) {
+      #panelTopLeft { width: 175px; top: 8px; left: 8px; padding: 7px 8px; }
+      #panelTopRight { width: 185px; top: 8px; right: 8px; padding: 7px 8px; }
+      #panelBottomLeft { display: none; }
+      #panelBottomRight { width: 185px; bottom: 64px; right: 8px; padding: 7px 8px; }
+      .top-center { top: auto; bottom: 132px; }
+      .title-bar { font-size: 9px; letter-spacing: 0.14em; }
+    }
+  </style>
+</head>
+<body>
+
+  <canvas id="sceneCanvas"></canvas>
+  <div id="flashOverlay"></div>
+
+  <div class="top-center">
+    <div class="title-bar">PROJECT DOOMSDAY // MULTIVERSE DEFENSE PROTOCOL</div>
+    <div class="layer-pills">
+      <button id="btnOverview" class="pill-btn active-overview" onclick="setFocus('overview')">OVERVIEW (3D)</button>
+      <button id="btnL1" class="pill-btn" onclick="setFocus(1)">LAYER 01: EDGE</button>
+      <button id="btnL2" class="pill-btn" onclick="setFocus(2)">LAYER 02: CORE</button>
+      <button id="btnL3" class="pill-btn" onclick="setFocus(3)">LAYER 03: MIRROR</button>
+    </div>
+  </div>
+
+  <div id="povBanner">
+    <span id="povPhaseTag" class="badge red">VECTOR POV</span>
+    <span id="povNarrative">ATTACKER APPROACHING LAYER 01 GATEWAY</span>
+  </div>
+
+  <aside id="panelTopLeft" class="hud">
+    <div class="hud-header">
+      <span>NETWORK HEARTBEAT</span>
+      <span id="wsBadge" class="badge amber">CONNECTING...</span>
+    </div>
+    <canvas id="heartbeatCanvas"></canvas>
+    <div class="kv-row" style="margin-top:5px;">
+      <span>ACTIVE LAYER</span>
+      <span id="hudLayerName" style="color:var(--cyan);">3D OVERVIEW</span>
+    </div>
+    <div class="kv-row">
+      <span>SHIELD INTEGRITY</span>
+      <span id="hudIntegrity" style="color:var(--emerald);">100.0%</span>
+    </div>
+  </aside>
+
+  <aside id="panelTopRight" class="hud">
+    <div class="hud-header">
+      <span>AI ANOMALY ENGINE</span>
+      <span id="statusBadge" class="badge">NOMINAL</span>
+    </div>
+    <div class="kv-row">
+      <span>ISOLATION FOREST SCORE</span>
+      <span id="anomalyLabel" style="color:var(--cyan);">4.0%</span>
+    </div>
+    <div class="meter-track"><div id="anomalyBar" class="meter-fill"></div></div>
+    <div class="atk-grid">
+      <button class="atk-btn" onclick="triggerAttack('syn_flood', 'SYN FLOOD')">SYN FLOOD</button>
+      <button class="atk-btn" onclick="triggerAttack('brute_force', 'BRUTE-FORCE')">BRUTE</button>
+      <button class="atk-btn" onclick="triggerAttack('port_scan', 'PORT SCAN')">SCAN</button>
+    </div>
+    <button id="povToggleBtn" class="pov-btn" onclick="toggleVectorPOV()">VECTOR POV (RIDE ATTACK)</button>
+    <button class="reset-btn" onclick="resetSystem()">RESET TELEMETRY</button>
+  </aside>
+
+  <aside id="panelBottomLeft" class="hud">
+    <div class="hud-header">
+      <span>LIVE JSON PACKET STREAM</span>
+      <span style="color:var(--muted);font-size:8px;">/ws</span>
+    </div>
+    <div id="jsonLog"></div>
+  </aside>
+
+  <aside id="panelBottomRight" class="hud">
+    <div class="hud-header">
+      <span>INSPECT NODE</span>
+      <span id="inspId" style="color:#fff;">auth-srv</span>
+    </div>
+    <div class="kv-row"><span>IP ADDRESS</span><span id="inspIp" style="color:var(--cyan);">10.0.2.10</span></div>
+    <div class="kv-row"><span>LAYER</span><span id="inspLayer" style="color:var(--emerald);">LAYER 02 (CORE)</span></div>
+    <div class="kv-row"><span>PACKET RATE</span><span id="inspRate">1,240 p/s</span></div>
+    <div class="kv-row"><span>ANOMALY SCORE</span><span id="inspScore" style="color:var(--emerald);">0.04</span></div>
+    <div class="kv-row"><span>MIRROR STATUS</span><span id="inspMirror" style="color:var(--amber);">SYNCED REPLICA</span></div>
+  </aside>
+
+  <footer id="timelineBar" class="hud">
+    <button id="playBtn" onclick="togglePlay()" title="Play / Pause">▶</button>
+    <div class="timeline-wrap">
+      <div style="display:flex;justify-content:space-between;font-size:8px;letter-spacing:0.14em;color:var(--muted);">
+        <span>TIME-STONE REWIND TIMELINE</span>
+        <span id="phaseReadout" style="color:var(--cyan);">00:00 // MONITORING</span>
+      </div>
+      <div class="slider-track-wrap">
+        <input id="timeSlider" type="range" min="0" max="100" step="0.2" value="0" oninput="scrubTimeline(this.value)" />
+        <span class="tick" style="left:20%;background:var(--red);" title="Inbound Breach"></span>
+        <span class="tick" style="left:46%;background:var(--cyan);" title="Shield Deflection"></span>
+        <span class="tick" style="left:65%;background:var(--amber);" title="Vortex Redirect"></span>
+        <span class="tick" style="left:78%;background:var(--purple);" title="Trapped in Mirror Decoy"></span>
+      </div>
+      <div style="display:flex;justify-content:space-between;font-size:7px;letter-spacing:0.1em;color:#64748b;">
+        <span>MONITORING</span>
+        <span style="color:#fda4af;">BREACH</span>
+        <span style="color:#67e8f9;">SHIELD IMPACT</span>
+        <span style="color:#fcd34d;">MIRROR DECOY</span>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    // =========================================================================
+    // 1. LIVE BACKEND CONFIG (FastAPI on port 8000, threshold 0.55)
+    // =========================================================================
+    const API_BASE = "http://localhost:8000";
+    const WS_URL = "ws://localhost:8000/ws";
+    const ANOMALY_THRESHOLD = 0.55;
+
+    const canvas = document.getElementById('sceneCanvas');
+    const ctx = canvas.getContext('2d');
+    const hbCanvas = document.getElementById('heartbeatCanvas');
+    const hbCtx = hbCanvas.getContext('2d');
+
+    const LAYER_Y = { 1: 115, 2: 0, 3: -115 };
+    const PLANE_W = 240;
+    const PLANE_D = 145;
+
+    const CORE_TOPOLOGY = [
+      { key: 'auth-srv',   x: -110, z: -25, ip: '10.0.2.10', mirIp: '172.16.99.10', baseRate: 1240 },
+      { key: 'core-db',    x:  115, z: -30, ip: '10.0.2.21', mirIp: '172.16.99.21', baseRate: 980  },
+      { key: 'api-gw',     x:    0, z:  42, ip: '10.0.2.30', mirIp: '172.16.99.30', baseRate: 2110 },
+      { key: 'cache-node', x: -120, z:  68, ip: '10.0.2.44', mirIp: '172.16.99.44', baseRate: 1650 },
+      { key: 'log-vault',  x:  125, z:  62, ip: '10.0.2.90', mirIp: '172.16.99.90', baseRate: 540  }
+    ];
+
+    const CORE_EDGES = [
+      ['auth-srv', 'api-gw'],
+      ['core-db', 'api-gw'],
+      ['auth-srv', 'core-db'],
+      ['auth-srv', 'cache-node'],
+      ['core-db', 'log-vault'],
+      ['api-gw', 'cache-node'],
+      ['api-gw', 'log-vault']
+    ];
+
+    const NODES = [
+      { id: 'edge-north', layer: 1, x: -135, y: LAYER_Y[1], z: -45, ip: '203.0.113.14', baseRate: 1120, mirror: 'N/A (EDGE)' },
+      { id: 'edge-gw',    layer: 1, x:    0, y: LAYER_Y[1], z:   0, ip: '198.51.100.8', baseRate: 2890, mirror: 'N/A (EDGE)' },
+      { id: 'edge-east',  layer: 1, x:  140, y: LAYER_Y[1], z: -30, ip: '192.0.2.42',   baseRate: 940,  mirror: 'N/A (EDGE)' },
+      { id: 'waf-proxy',  layer: 1, x:  -55, y: LAYER_Y[1], z:  72, ip: '203.0.113.77', baseRate: 1520, mirror: 'N/A (EDGE)' },
+      ...CORE_TOPOLOGY.map(t => ({
+        id: t.key, layer: 2, x: t.x, y: LAYER_Y[2], z: t.z,
+        ip: t.ip, baseRate: t.baseRate, mirror: 'SYNCED REPLICA'
+      })),
+      ...CORE_TOPOLOGY.map(t => ({
+        id: `${t.key}-MIRROR`, layer: 3, x: t.x, y: LAYER_Y[3], z: t.z,
+        ip: t.mirIp, baseRate: 0, mirror: 'HONEYPOT DECOY'
+      }))
+    ];
+
+    const L1_EDGES = [
+      ['edge-north', 'edge-gw'],
+      ['edge-east', 'edge-gw'],
+      ['edge-gw', 'waf-proxy'],
+      ['edge-north', 'waf-proxy']
+    ];
+
+    const state = {
+      focus: 'overview',
+      povMode: false,
+      attackType: 'SYN FLOOD',
+      targetNodeKey: 'auth-srv',
+      attackerIp: '10.0.2.10',
+      liveScore: 0.04,
+      liveRate: 16,
+      wsConnected: false,
+      timeline: 0,
+      playing: false,
+      selectedNodeId: 'auth-srv',
+      dragging: false,
+      lastX: 0, lastY: 0,
+      yaw: -0.58, pitch: 0.42, dist: 760,
+      camX: 0, camY: 0, camZ: 0,
+      targetYaw: -0.58, targetPitch: 0.42, targetDist: 760,
+      targetCamX: 0, targetCamY: 0, targetCamZ: 0,
+      shake: 0,
+      shockwaves: [],
+      hbData: new Array(80).fill(0),
+      layerTabRects: [],
+      nodeScreenPts: []
+    };
+
+    // =========================================================================
+    // 2. MATH & 3D PROJECTION ENGINE
+    // =========================================================================
+    function lerp(a, b, f) { return a + (b - a) * f; }
+    function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+    function smoothstep(edge0, edge1, x) {
+      const k = clamp01((x - edge0) / (edge1 - edge0));
+      return k * k * (3 - 2 * k);
+    }
+
+    function resize() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      hbCanvas.width = hbCanvas.clientWidth || 220;
+      hbCanvas.height = hbCanvas.clientHeight || 52;
+    }
+    window.addEventListener('resize', resize);
+
+    function project(wx, wy, wz) {
+      let x = wx - state.camX;
+      let y = wy - state.camY;
+      let z = wz - state.camZ;
+
+      const cy = Math.cos(state.yaw), sy = Math.sin(state.yaw);
+      const x1 = x * cy - z * sy;
+      const z1 = x * sy + z * cy;
+
+      const cp = Math.cos(state.pitch), sp = Math.sin(state.pitch);
+      const y2 = y * cp - z1 * sp;
+      const z2 = y * sp + z1 * cp + state.dist;
+
+      if (z2 <= 40) return null;
+      const fov = Math.min(canvas.width, canvas.height) * 0.92;
+      const scale = fov / z2;
+
+      const shakeX = state.shake > 0 ? (Math.random() - 0.5) * state.shake * 10 : 0;
+      const shakeY = state.shake > 0 ? (Math.random() - 0.5) * state.shake * 10 : 0;
+
+      return {
+        x: canvas.width * 0.5 + x1 * scale + shakeX,
+        y: canvas.height * 0.5 - y2 * scale + shakeY,
+        scale, depth: z2
+      };
+    }
+
+    function getPhase(t) {
+      if (t < 15) return 'MONITORING';
+      if (t < 42) return 'APPROACH_L1';
+      if (t < 58) return 'IMPACT_SHIELD';
+      if (t < 74) return 'VORTEX_FUNNEL';
+      return 'DECOY_TRAPPED';
+    }
+
+    function getTargetCoords() {
+      const t = CORE_TOPOLOGY.find(c => c.key === state.targetNodeKey) || CORE_TOPOLOGY[0];
+      return { x: t.x, z: t.z };
+    }
+
+    function getAttackVectorPos(t, timeSec) {
+      const tc = getTargetCoords();
+      const start   = { x: tc.x - 50, y: 270, z: tc.z - 125 };
+      const l1Hit   = { x: 0,    y: LAYER_Y[1], z: 0 };
+      const l2Hit   = { x: tc.x, y: LAYER_Y[2], z: tc.z };
+      const l3Entry = { x: tc.x, y: LAYER_Y[3], z: tc.z };
+
+      if (t < 15) return { ...start, active: false };
+      if (t < 42) {
+        const f = clamp01((t - 15) / 27);
+        return { x: lerp(start.x, l1Hit.x, f), y: lerp(start.y, l1Hit.y, f), z: lerp(start.z, l1Hit.z, f), active: true };
+      }
+      if (t < 58) {
+        const f = clamp01((t - 42) / 16);
+        return { x: lerp(l1Hit.x, l2Hit.x, f), y: lerp(l1Hit.y, l2Hit.y, f), z: lerp(l1Hit.z, l2Hit.z, f), active: true };
+      }
+      if (t < 74) {
+        const f = clamp01((t - 58) / 16);
+        const ang = f * Math.PI * 5;
+        const rad = (1 - f * 0.5) * 28;
+        return {
+          x: l2Hit.x + Math.cos(ang) * rad,
+          y: lerp(l2Hit.y, l3Entry.y, f),
+          z: l2Hit.z + Math.sin(ang) * rad,
+          active: true
+        };
+      }
+      const cycle = ((t - 74) / 26) * 3 + timeSec * 0.25;
+      const targets = CORE_TOPOLOGY.map(c => ({ x: c.x, z: c.z }));
+      const idx = Math.floor(cycle) % targets.length;
+      const nxt = (idx + 1) % targets.length;
+      const f = cycle - Math.floor(cycle);
+      return {
+        x: lerp(targets[idx].x, targets[nxt].x, f),
+        y: LAYER_Y[3] + Math.sin(timeSec * 6) * 6,
+        z: lerp(targets[idx].z, targets[nxt].z, f),
+        active: true
+      };
+    }
+
+    // =========================================================================
+    // 3. SILKY-SMOOTH CONTINUOUS CAMERA BLENDING
+    // =========================================================================
+    function updateCameraTargets(vecPos, timeSec) {
+      const tc = getTargetCoords();
+      if (state.povMode) {
+        const t = state.timeline;
+        const wShield = smoothstep(38, 52, t) * (1 - smoothstep(56, 68, t));
+        const wVortex = smoothstep(52, 64, t) * (1 - smoothstep(72, 82, t));
+        const wDecoy  = smoothstep(70, 82, t);
+
+        let cx = vecPos.x * 0.65;
+        let cy = vecPos.y - 8;
+        let cz = vecPos.z * 0.65;
+        let yaw = -0.38 + Math.sin(timeSec * 0.55) * 0.14;
+        let pitch = 0.24;
+        let dist = 335;
+
+        cx = lerp(cx, tc.x * 0.78, wShield);
+        cy = lerp(cy, 16, wShield);
+        cz = lerp(cz, tc.z * 0.80, wShield);
+        yaw = lerp(yaw, -0.52, wShield);
+        pitch = lerp(pitch, 0.30, wShield);
+        dist = lerp(dist, 295, wShield);
+
+        cx = lerp(cx, tc.x, wVortex);
+        cy = lerp(cy, -55, wVortex);
+        cz = lerp(cz, tc.z, wVortex);
+        yaw = lerp(yaw, -0.25 + Math.sin(timeSec * 1.1) * 0.35, wVortex);
+        pitch = lerp(pitch, 0.48, wVortex);
+        dist = lerp(dist, 325, wVortex);
+
+        cx = lerp(cx, vecPos.x * 0.55, wDecoy);
+        cy = lerp(cy, LAYER_Y[3] + 14, wDecoy);
+        cz = lerp(cz, vecPos.z * 0.55, wDecoy);
+        yaw = lerp(yaw, -0.4 + Math.sin(timeSec * 0.45) * 0.22, wDecoy);
+        pitch = lerp(pitch, 0.56, wDecoy);
+        dist = lerp(dist, 385, wDecoy);
+
+        state.targetCamX = cx;
+        state.targetCamY = cy;
+        state.targetCamZ = cz;
+        state.targetYaw = yaw;
+        state.targetPitch = pitch;
+        state.targetDist = dist;
+        return;
+      }
+
+      if (state.focus === 'overview') {
+        state.targetCamX = 0; state.targetCamY = 0; state.targetCamZ = 0;
+        state.targetDist = 760;
+      } else {
+        state.targetCamX = 0;
+        state.targetCamY = LAYER_Y[state.focus];
+        state.targetCamZ = 0;
+        state.targetYaw = 0;
+        state.targetPitch = 1.24;
+        state.targetDist = 520;
+      }
+    }
+
+    function setFocus(mode) {
+      state.focus = mode;
+      state.povMode = false;
+      document.getElementById('povToggleBtn').classList.remove('active');
+      document.getElementById('povBanner').classList.remove('visible');
+
+      document.getElementById('btnOverview').className = 'pill-btn' + (mode === 'overview' ? ' active-overview' : '');
+      document.getElementById('btnL1').className = 'pill-btn' + (mode === 1 ? ' active-l1' : '');
+      document.getElementById('btnL2').className = 'pill-btn' + (mode === 2 ? ' active-l2' : '');
+      document.getElementById('btnL3').className = 'pill-btn' + (mode === 3 ? ' active-l3' : '');
+
+      const names = { overview: '3D OVERVIEW', 1: 'LAYER 01 (EDGE)', 2: 'LAYER 02 (CORE)', 3: 'LAYER 03 (MIRROR)' };
+      document.getElementById('hudLayerName').textContent = names[mode];
+
+      if (mode === 'overview') {
+        state.targetYaw = -0.58;
+        state.targetPitch = 0.42;
+      }
+    }
+
+    function toggleVectorPOV() {
+      state.povMode = !state.povMode;
+      const btn = document.getElementById('povToggleBtn');
+      const banner = document.getElementById('povBanner');
+      if (state.povMode) {
+        btn.classList.add('active');
+        banner.classList.add('visible');
+        if (state.timeline < 16 || state.timeline > 96) state.timeline = 16;
+        state.playing = true;
+        document.getElementById('playBtn').textContent = '❚❚';
+      } else {
+        btn.classList.remove('active');
+        banner.classList.remove('visible');
+        setFocus('overview');
+      }
+    }
+
+    async function triggerAttack(apiType, label) {
+      state.attackType = label;
+      state.timeline = 16;
+      state.playing = true;
+      document.getElementById('playBtn').textContent = '❚❚';
+      if (state.wsConnected) {
+        try {
+          await fetch(`${API_BASE}/attack/${apiType}`, { method: 'POST' });
+        } catch (err) { console.error(err); }
+      }
+      pushJsonLog({ ip: state.attackerIp, target: state.targetNodeKey, type: label, status: 'breach' }, 'alert');
+      updateHUD();
+    }
+
+    function resetSystem() {
+      state.playing = false;
+      state.timeline = 0;
+      state.shockwaves = [];
+      state.shake = 0;
+      state.povMode = false;
+      state.liveScore = 0.04;
+      document.getElementById('povToggleBtn').classList.remove('active');
+      document.getElementById('povBanner').classList.remove('visible');
+      document.getElementById('playBtn').textContent = '▶';
+      setFocus('overview');
+      updateHUD();
+    }
+
+    function togglePlay() {
+      state.playing = !state.playing;
+      if (state.playing && state.timeline >= 99) state.timeline = 0;
+      document.getElementById('playBtn').textContent = state.playing ? '❚❚' : '▶';
+    }
+
+    function scrubTimeline(val) {
+      state.timeline = parseFloat(val);
+      updateHUD();
+    }
+
+    // =========================================================================
+    // 4. DRAWING HELPERS
+    // =========================================================================
+    function drawGlassPlane(layerId, color, fillAlpha, labelText) {
+      const y = LAYER_Y[layerId];
+      const dim = (state.focus !== 'overview' && state.focus !== layerId) ? 0.22 : 1.0;
+
+      const corners = [
+        project(-PLANE_W, y, -PLANE_D),
+        project( PLANE_W, y, -PLANE_D),
+        project( PLANE_W, y,  PLANE_D),
+        project(-PLANE_W, y,  PLANE_D)
+      ];
+      if (corners.some(c => !c)) return;
+
+      ctx.save();
+      ctx.globalAlpha = dim;
+      ctx.beginPath();
+      ctx.moveTo(corners[0].x, corners[0].y);
+      corners.slice(1).forEach(c => ctx.lineTo(c.x, c.y));
+      ctx.closePath();
+      ctx.fillStyle = fillAlpha;
+      ctx.fill();
+
+      ctx.strokeStyle = color;
+      ctx.lineWidth = (state.focus === layerId) ? 2.2 : 1.3;
+      ctx.shadowColor = color;
+      ctx.shadowBlur = (state.focus === layerId) ? 18 : 8;
+      ctx.stroke();
+
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = color;
+      ctx.globalAlpha = dim * 0.16;
+      ctx.lineWidth = 1;
+      for (let gx = -PLANE_W + 60; gx < PLANE_W; gx += 60) {
+        const a = project(gx, y, -PLANE_D), b = project(gx, y, PLANE_D);
+        if (a && b) { ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
+      }
+      for (let gz = -PLANE_D + 58; gz < PLANE_D; gz += 58) {
+        const a = project(-PLANE_W, y, gz), b = project(PLANE_W, y, gz);
+        if (a && b) { ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
+      }
+
+      const tabP = project(-PLANE_W, y, -PLANE_D);
+      if (tabP) {
+        ctx.globalAlpha = Math.max(0.45, dim);
+        ctx.font = 'bold 9px monospace';
+        const tw = ctx.measureText(labelText).width + 14;
+        const tx = tabP.x;
+        const ty = tabP.y - 20;
+        ctx.fillStyle = 'rgba(0,0,0,0.85)';
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1;
+        ctx.fillRect(tx, ty, tw, 16);
+        ctx.strokeRect(tx, ty, tw, 16);
+        ctx.fillStyle = color;
+        ctx.fillText(labelText, tx + 7, ty + 11);
+        state.layerTabRects.push({ layer: layerId, x: tx, y: ty, w: tw, h: 16 });
+      }
+      ctx.restore();
+    }
+
+    function drawEdges(edges, layerId, color, timeSec) {
+      const dim = (state.focus !== 'overview' && state.focus !== layerId) ? 0.16 : 1.0;
+      const layerNodes = NODES.filter(n => n.layer === layerId);
+      const map = {};
+      layerNodes.forEach(n => map[n.id.replace('-MIRROR', '')] = n);
+
+      ctx.save();
+      ctx.globalAlpha = dim;
+      edges.forEach(([aKey, bKey], i) => {
+        const na = map[aKey], nb = map[bKey];
+        if (!na || !nb) return;
+        const pa = project(na.x, na.y, na.z), pb = project(nb.x, nb.y, nb.z);
+        if (!pa || !pb) return;
+
+        ctx.beginPath();
+        ctx.moveTo(pa.x, pa.y);
+        ctx.lineTo(pb.x, pb.y);
+        ctx.strokeStyle = color;
+        ctx.globalAlpha = dim * 0.35;
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+
+        const f = (timeSec * 0.55 + i * 0.27) % 1;
+        const px = lerp(pa.x, pb.x, f), py = lerp(pa.y, pb.y, f);
+        ctx.beginPath();
+        ctx.arc(px, py, 2.2, 0, Math.PI * 2);
+        ctx.fillStyle = color;
+        ctx.globalAlpha = dim * 0.9;
+        ctx.fill();
+      });
+      ctx.restore();
+    }
+
+    function drawShieldDome(cx, cy, cz, timeSec) {
+      const p = project(cx, cy, cz);
+      if (!p) return;
+      const r = 62 * p.scale;
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      const grad = ctx.createRadialGradient(0, 0, r * 0.1, 0, 0, r);
+      grad.addColorStop(0, 'rgba(34,211,238,0.28)');
+      grad.addColorStop(0.7, 'rgba(52,211,153,0.12)');
+      grad.addColorStop(1, 'rgba(34,211,238,0.52)');
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fillStyle = grad;
+      ctx.fill();
+      ctx.strokeStyle = '#67e8f9';
+      ctx.lineWidth = 1.8;
+      ctx.shadowColor = '#22d3ee';
+      ctx.shadowBlur = 18;
+      ctx.stroke();
+
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = 'rgba(103,232,249,0.75)';
+      ctx.lineWidth = 1;
+      for (let i = 0; i < 3; i++) {
+        ctx.beginPath();
+        ctx.ellipse(0, 0, r * Math.abs(Math.cos(timeSec + i * 1.05)), r, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function drawVortexFunnel(x, z, timeSec) {
+      ctx.save();
+      const rings = 9;
+      for (let i = 0; i < rings; i++) {
+        const f = i / (rings - 1);
+        const y = lerp(LAYER_Y[2] - 8, LAYER_Y[3] + 8, f);
+        const rad = lerp(18, 44, Math.sin(f * Math.PI * 0.85));
+        const p = project(x, y, z);
+        if (!p) continue;
+        ctx.beginPath();
+        ctx.ellipse(p.x, p.y, rad * p.scale, rad * 0.42 * p.scale, 0, 0, Math.PI * 2);
+        ctx.strokeStyle = i % 2 === 0 ? '#f59e0b' : '#a855f7';
+        ctx.globalAlpha = 0.25 + 0.55 * Math.sin(timeSec * 4 - i * 0.7);
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // =========================================================================
+    // 5. HUD, LOG & NODE INSPECTION
+    // =========================================================================
+    function pushJsonLog(obj, cls = '') {
+      const logEl = document.getElementById('jsonLog');
+      const div = document.createElement('div');
+      div.className = 'log-line ' + cls;
+      div.textContent = JSON.stringify(obj);
+      logEl.appendChild(div);
+      while (logEl.children.length > 5) logEl.removeChild(logEl.firstChild);
+    }
+
+    function updateInspectPanel() {
+      const node = NODES.find(n => n.id === state.selectedNodeId) || NODES[4];
+      const phase = getPhase(state.timeline);
+      const isAlert = phase !== 'MONITORING';
+      const displayIp = isAlert ? state.attackerIp : node.ip;
+      const score = isAlert ? Math.max(state.liveScore, 0.55) : state.liveScore;
+
+      document.getElementById('inspId').textContent = node.id;
+      document.getElementById('inspIp').textContent = displayIp;
+      document.getElementById('inspLayer').textContent = node.layer === 1 ? 'LAYER 01 (EDGE)' : node.layer === 2 ? 'LAYER 02 (CORE)' : 'LAYER 03 (MIRROR)';
+      document.getElementById('inspRate').textContent = `${state.liveRate.toLocaleString()} p/s`;
+      document.getElementById('inspScore').textContent = Number(score).toFixed(3);
+      document.getElementById('inspScore').style.color = score >= ANOMALY_THRESHOLD ? '#ff3b4e' : '#34d399';
+      document.getElementById('inspMirror').textContent = phase === 'DECOY_TRAPPED' ? 'TRAPPED IN DECOY' : node.mirror;
+    }
+
+    function updateHUD() {
+      const t = state.timeline;
+      const phase = getPhase(t);
+      document.getElementById('timeSlider').value = t;
+
+      const sec = Math.floor((t / 100) * 60);
+      document.getElementById('phaseReadout').textContent = `00:${String(sec).padStart(2, '0')} // ${phase.replace('_', ' ')}`;
+
+      const badge = document.getElementById('statusBadge');
+      const bar = document.getElementById('anomalyBar');
+      const lbl = document.getElementById('anomalyLabel');
+      const integ = document.getElementById('hudIntegrity');
+      const povTag = document.getElementById('povPhaseTag');
+      const povNar = document.getElementById('povNarrative');
+      const pct = Math.round(state.liveScore * 100);
+
+      if (phase === 'MONITORING') {
+        badge.textContent = 'NOMINAL'; badge.className = 'badge';
+        bar.style.width = `${Math.max(4, pct)}%`; bar.style.background = '#22d3ee';
+        lbl.textContent = `${pct.toFixed(1)}%`; lbl.style.color = '#22d3ee';
+        integ.textContent = '100.0%'; integ.style.color = '#34d399';
+        povNar.textContent = 'STANDBY // PRESS VECTOR POV OR FIRE ATTACK';
+      } else if (phase === 'APPROACH_L1') {
+        badge.textContent = 'BREACH'; badge.className = 'badge red';
+        bar.style.width = `${Math.max(70, pct)}%`; bar.style.background = '#ff3b4e';
+        lbl.textContent = `${Math.max(70, pct).toFixed(1)}%`; lbl.style.color = '#ff3b4e';
+        integ.textContent = '88.5%'; integ.style.color = '#ff3b4e';
+        povTag.textContent = 'VECTOR POV // L01';
+        povNar.textContent = `RACING DOWN TOWARD LAYER 01 GATEWAY (${state.attackType})`;
+      } else if (phase === 'IMPACT_SHIELD') {
+        badge.textContent = 'DEFLECTED'; badge.className = 'badge';
+        bar.style.width = `${Math.max(85, pct)}%`; bar.style.background = '#22d3ee';
+        lbl.textContent = `${Math.max(85, pct).toFixed(1)}%`; lbl.style.color = '#67e8f9';
+        integ.textContent = '100.0%'; integ.style.color = '#34d399';
+        povTag.textContent = 'DEFLECTED';
+        povNar.textContent = `DEFLECTED // SHIELD LOCKED ON ${state.targetNodeKey}`;
+      } else if (phase === 'VORTEX_FUNNEL') {
+        badge.textContent = 'REDIRECT'; badge.className = 'badge amber';
+        bar.style.width = '97%'; bar.style.background = '#f59e0b';
+        lbl.textContent = '97.0%'; lbl.style.color = '#fcd34d';
+        integ.textContent = '100.0%'; integ.style.color = '#34d399';
+        povTag.textContent = 'VORTEX PORTAL';
+        povNar.textContent = 'SILENTLY FUNNELING ATTACKER INTO MIRROR DECOY DIMENSION';
+      } else {
+        badge.textContent = 'TRAPPED'; badge.className = 'badge amber';
+        bar.style.width = '99%'; bar.style.background = '#a855f7';
+        lbl.textContent = '99.1%'; lbl.style.color = '#fcd34d';
+        integ.textContent = '100.0%'; integ.style.color = '#34d399';
+        povTag.textContent = 'HONEYPOT ACTIVE';
+        povNar.textContent = 'ATTACKER BELIEVES: BREACH IN PROGRESS  |  REALITY: CONTAINED IN MIRROR HONEYPOT';
+      }
+
+      updateInspectPanel();
+    }
+
+    // =========================================================================
+    // 6. POINTER INTERACTIONS
+    // =========================================================================
+    canvas.addEventListener('mousedown', (e) => {
+      state.dragging = true;
+      state.lastX = e.clientX;
+      state.lastY = e.clientY;
+    });
+    window.addEventListener('mousemove', (e) => {
+      if (!state.dragging || state.povMode) return;
+      const dx = e.clientX - state.lastX;
+      const dy = e.clientY - state.lastY;
+      state.lastX = e.clientX;
+      state.lastY = e.clientY;
+      state.targetYaw += dx * 0.006;
+      state.targetPitch = Math.max(0.12, Math.min(1.38, state.targetPitch + dy * 0.006));
+      if (state.focus !== 'overview') state.focus = 'overview';
+    });
+    window.addEventListener('mouseup', () => { state.dragging = false; });
+    canvas.addEventListener('click', (e) => {
+      const mx = e.clientX, my = e.clientY;
+      for (const r of state.layerTabRects) {
+        if (mx >= r.x && mx <= r.x + r.w && my >= r.y && my <= r.y + r.h) {
+          setFocus(r.layer);
+          return;
+        }
+      }
+      for (const np of state.nodeScreenPts) {
+        if (Math.hypot(mx - np.x, my - np.y) < 16) {
+          state.selectedNodeId = np.id;
+          updateInspectPanel();
+          return;
+        }
+      }
+    });
+
+    // =========================================================================
+    // 7. LIVE WEBSOCKET BRIDGE TO FASTAPI
+    // =========================================================================
+    function connectWebSocket() {
+      const badge = document.getElementById('wsBadge');
+      const ws = new WebSocket(WS_URL);
+
+      ws.onopen = () => {
+        state.wsConnected = true;
+        badge.textContent = 'WS LIVE // 8000';
+        badge.className = 'badge';
+      };
+
+      ws.onmessage = (event) => {
+        const pkt = JSON.parse(event.data);
+        state.liveScore = pkt.anomaly_score;
+        state.liveRate = pkt.rate;
+        state.attackerIp = pkt.ip;
+        state.targetNodeKey = pkt.target || 'auth-srv';
+        state.attackType = pkt.attack_type || 'LIVE';
+
+        const isDecoy = pkt.status === 'DECOY' || pkt.anomaly_score >= ANOMALY_THRESHOLD;
+        pushJsonLog({
+          ip: pkt.ip,
+          target: pkt.target,
+          rate: pkt.rate,
+          score: pkt.anomaly_score,
+          status: pkt.status
+        }, isDecoy ? 'decoy' : '');
+
+        if (isDecoy) {
+          state.selectedNodeId = pkt.target || 'auth-srv';
+          if (!state.povMode && (state.timeline < 16 || state.timeline >= 98)) {
+            state.timeline = 16;
+            state.playing = true;
+            document.getElementById('playBtn').textContent = '❚❚';
+          }
+        }
+        updateHUD();
+      };
+
+      ws.onclose = () => {
+        state.wsConnected = false;
+        badge.textContent = 'OFFLINE // DEMO';
+        badge.className = 'badge amber';
+        setTimeout(connectWebSocket, 2500);
+      };
+    }
+
+    // =========================================================================
+    // 8. SILKY-SMOOTH 60/120FPS RENDER LOOP
+    // =========================================================================
+    let prevPhase = 'MONITORING';
+    let lastFrameTs = 0;
+
+    function animate(ts) {
+      const timeSec = ts * 0.001;
+      const dt = lastFrameTs ? Math.min(0.05, (ts - lastFrameTs) / 1000) : 0.016;
+      lastFrameTs = ts;
+
+      if (state.playing) {
+        state.timeline = Math.min(100, state.timeline + dt * 8.5);
+        if (state.timeline >= 100) {
+          if (state.povMode) state.timeline = 74;
+          else { state.playing = false; document.getElementById('playBtn').textContent = '▶'; }
+        }
+        updateHUD();
+      }
+
+      const phase = getPhase(state.timeline);
+      const tc = getTargetCoords();
+      if (phase === 'IMPACT_SHIELD' && prevPhase !== 'IMPACT_SHIELD') {
+        state.shake = 0.85;
+        const fl = document.getElementById('flashOverlay');
+        fl.style.opacity = '0.85';
+        setTimeout(() => { fl.style.opacity = '0'; }, 220);
+        state.shockwaves.push({ x: tc.x, y: LAYER_Y[2], z: tc.z, r: 10, a: 1.0, c: '#22d3ee' });
+      }
+      prevPhase = phase;
+      state.shake = Math.max(0, state.shake - dt * 2.2);
+
+      const vecPos = getAttackVectorPos(state.timeline, timeSec);
+      updateCameraTargets(vecPos, timeSec);
+
+      const camAlpha = 1 - Math.exp(-dt * 4.5);
+      state.yaw   = lerp(state.yaw,   state.targetYaw,   camAlpha);
+      state.pitch = lerp(state.pitch, state.targetPitch, camAlpha);
+      state.dist  = lerp(state.dist,  state.targetDist,  camAlpha);
+      state.camX  = lerp(state.camX,  state.targetCamX,  camAlpha);
+      state.camY  = lerp(state.camY,  state.targetCamY,  camAlpha);
+      state.camZ  = lerp(state.camZ,  state.targetCamZ,  camAlpha);
+
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      state.layerTabRects = [];
+      state.nodeScreenPts = [];
+
+      drawGlassPlane(3, '#f59e0b', 'rgba(42, 24, 6, 0.42)', 'LAYER 03 // MIRROR DECOY [HONEYPOT]');
+      drawEdges(CORE_EDGES, 3, '#a855f7', timeSec);
+
+      drawGlassPlane(2, '#34d399', 'rgba(6, 36, 26, 0.40)', 'LAYER 02 // REAL CORE SERVERS [PROTECTED]');
+      drawEdges(CORE_EDGES, 2, '#34d399', timeSec);
+
+      drawGlassPlane(1, '#22d3ee', 'rgba(6, 30, 44, 0.36)', 'LAYER 01 // PUBLIC TRAFFIC & EDGE GATEWAY');
+      drawEdges(L1_EDGES, 1, '#22d3ee', timeSec);
+
+      const pEdge = project(0, LAYER_Y[1], 0);
+      const pApi = project(0, LAYER_Y[2], 42);
+      if (pEdge && pApi) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(pEdge.x, pEdge.y);
+        ctx.lineTo(pApi.x, pApi.y);
+        ctx.strokeStyle = 'rgba(34,211,238,0.28)';
+        ctx.setLineDash([4, 7]);
+        ctx.lineDashOffset = -timeSec * 36;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      if (phase === 'VORTEX_FUNNEL' || phase === 'DECOY_TRAPPED') {
+        drawVortexFunnel(tc.x, tc.z, timeSec);
+      }
+
+      if (phase === 'IMPACT_SHIELD' || phase === 'VORTEX_FUNNEL' || phase === 'DECOY_TRAPPED') {
+        drawShieldDome(tc.x, LAYER_Y[2], tc.z, timeSec);
+      }
+
+      for (let i = state.shockwaves.length - 1; i >= 0; i--) {
+        const w = state.shockwaves[i];
+        w.r += dt * 240; w.a -= dt * 1.4;
+        if (w.a <= 0) { state.shockwaves.splice(i, 1); continue; }
+        const p = project(w.x, w.y, w.z);
+        if (p) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.ellipse(p.x, p.y, w.r * p.scale, w.r * 0.42 * p.scale, 0, 0, Math.PI * 2);
+          ctx.strokeStyle = w.c;
+          ctx.globalAlpha = w.a;
+          ctx.lineWidth = 2.2;
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      NODES.forEach(n => {
+        const p = project(n.x, n.y, n.z);
+        if (!p) return;
+        const dim = (state.focus !== 'overview' && state.focus !== n.layer) ? 0.22 : 1.0;
+        const col = n.layer === 1 ? '#22d3ee' : n.layer === 2 ? '#34d399' : '#f59e0b';
+        const isSel = n.id === state.selectedNodeId;
+        const r = (isSel ? 6.5 : 4.5) * Math.max(0.6, p.scale);
+
+        ctx.save();
+        ctx.globalAlpha = dim;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+        ctx.fillStyle = col;
+        ctx.shadowColor = col;
+        ctx.shadowBlur = isSel ? 18 : 10;
+        ctx.fill();
+
+        if (isSel) {
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, r + 5, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        ctx.shadowBlur = 0;
+        ctx.font = 'bold 8.5px monospace';
+        ctx.fillStyle = dim < 0.5 ? 'rgba(148,163,184,0.4)' : '#e2e8f0';
+        ctx.fillText(n.id, p.x + r + 5, p.y + 3);
+        ctx.restore();
+
+        state.nodeScreenPts.push({ id: n.id, x: p.x, y: p.y });
+      });
+
+      if (vecPos.active) {
+        const vp = project(vecPos.x, vecPos.y, vecPos.z);
+        if (vp) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(vp.x, vp.y, 7.5, 0, Math.PI * 2);
+          ctx.fillStyle = '#ff3b4e';
+          ctx.shadowColor = '#ff3b4e';
+          ctx.shadowBlur = 24;
+          ctx.fill();
+
+          ctx.strokeStyle = phase === 'DECOY_TRAPPED' ? '#f59e0b' : '#ff3b4e';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.arc(vp.x, vp.y, 16 + Math.sin(timeSec * 8) * 3, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.shadowBlur = 0;
+          ctx.font = 'bold 8.5px monospace';
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText(phase === 'DECOY_TRAPPED' ? 'VECTOR [TRAPPED]' : 'ATTACK VECTOR', vp.x + 22, vp.y + 3);
+          ctx.restore();
+        }
+      }
+
+      const amp = phase === 'APPROACH_L1' ? 19 : phase === 'IMPACT_SHIELD' ? 16 : phase === 'DECOY_TRAPPED' ? 9 : 4;
+      const hbVal = Math.sin(timeSec * 14) * amp + (Math.random() - 0.5) * (amp * 0.5);
+      state.hbData.push(hbVal);
+      state.hbData.shift();
+      hbCtx.clearRect(0, 0, hbCanvas.width, hbCanvas.height);
+      hbCtx.beginPath();
+      state.hbData.forEach((v, i) => {
+        const x = (i / (state.hbData.length - 1)) * hbCanvas.width;
+        const y = hbCanvas.height / 2 + v;
+        if (i === 0) hbCtx.moveTo(x, y); else hbCtx.lineTo(x, y);
+      });
+      hbCtx.strokeStyle = phase === 'APPROACH_L1' ? '#ff3b4e' : phase === 'DECOY_TRAPPED' ? '#f59e0b' : '#22d3ee';
+      hbCtx.lineWidth = 1.6;
+      hbCtx.stroke();
+
+      requestAnimationFrame(animate);
+    }
+
+    window.onload = function () {
+      resize();
+      updateHUD();
+      connectWebSocket();
+      requestAnimationFrame(animate);
+    };
+  </script>
+</body>
+</html>
